@@ -1,0 +1,83 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#13132e"><title>PETUZ JUMP</title><style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overscroll-behavior:none}body{background:#0b0c1a;color:#fff4db;font-family:ui-monospace,'Courier New',monospace;display:grid;place-items:center;overflow:hidden;touch-action:none}button{font:inherit;color:inherit;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}.game{position:relative;width:min(100vw,520px);height:100dvh;max-height:1000px;overflow:hidden;background:#181832;isolation:isolate}canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none}.hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;z-index:2;pointer-events:none}.score{flex:1}.score small,.best small{font-size:11px;font-weight:bold;letter-spacing:1.6px;color:#a6a4c7;display:block}.score strong{font-size:29px;letter-spacing:-1px;color:#fff7d9;text-shadow:0 3px #201d42}.best strong{font-size:19px;color:#ffcb6b}.icon{pointer-events:auto;background:#292844e8;border:1px solid #67648a;border-bottom:3px solid #151629;border-radius:12px;width:44px;height:44px;font-size:19px;display:grid;place-items:center}.controls{position:absolute;bottom:calc(15px + env(safe-area-inset-bottom));left:16px;right:16px;display:flex;justify-content:space-between;z-index:3;pointer-events:none}.pad{pointer-events:auto;width:83px;height:68px;border:1px solid #aaa7d477;border-bottom:4px solid #11162b;border-radius:18px;background:#1d203bba;color:#f6ecd4;font-size:31px;display:grid;place-items:center;user-select:none;transition:background .1s,transform .1s}.pad.active{background:#7962b9;transform:translateY(3px);border-bottom-width:1px}.overlay{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px 24px;text-align:center;background:linear-gradient(180deg,#14132d77,#101124ce 58%,#101124f5);gap:12px}.overlay[hidden]{display:none}.eyebrow{font-size:12px;color:#ffc36a;letter-spacing:3px;font-weight:bold}.title{font-size:clamp(48px,12vw,70px);line-height:.86;margin:4px 0 0;letter-spacing:-5px;color:#fff0d6;text-shadow:4px 4px #aa3d69,7px 7px #19142d;font-weight:1000}.title span{color:#ffcb69}.sprite{width:130px;height:126px;margin:6px auto;image-rendering:pixelated}.subtitle{font-size:15px;line-height:1.45;color:#c5c3dc;max-width:290px;margin:0 0 8px}.primary{background:#fbc76e;border:none;border-bottom:5px solid #a36347;color:#28203b;border-radius:13px;font-size:20px;font-weight:1000;min-height:60px;width:min(100%,290px);letter-spacing:1px}.primary:active{transform:translateY(3px);border-bottom-width:2px}.second{background:#272641;border:1px solid #6f6b91;border-radius:12px;padding:12px 20px;font-weight:bold;font-size:14px}.record{color:#ffcb6b;font-size:14px;margin:2px}.hint{font-size:12px;color:#9e9bb8;line-height:1.5}.finish{font-size:60px;font-weight:1000;color:#ffcd76;margin:0;letter-spacing:-4px}.overlay.compact .sprite{display:none}@media(max-height:500px){.overlay{gap:7px;padding:14px}.sprite{width:85px;height:82px}.title{font-size:38px}.subtitle{font-size:13px}.primary{min-height:44px}.pad{width:65px;height:49px}.hint{display:none}}
+</style></head>
+<body><main class="game" aria-label="PETUZ JUMP"><canvas id="world"></canvas><div class="hud"><div class="score"><small>ВЫСОТА</small><strong id="score">0 м</strong></div><div class="best"><small>РЕКОРД</small><strong id="best">0 м</strong></div><button class="icon" id="sound" aria-label="Выключить звук">🔊</button><button class="icon" id="pause" aria-label="Пауза">Ⅱ</button></div><div class="controls"><button class="pad" id="left" aria-label="Влево">◀</button><button class="pad" id="right" aria-label="Вправо">▶</button></div><section class="overlay" id="menu"><div class="eyebrow">БЕСКОНЕЧНЫЙ ПОЛЁТ</div><h1 class="title">PETUZ<br><span>JUMP</span></h1><canvas class="sprite" id="mascot" width="104" height="100"></canvas><p class="subtitle">Прыгай по предметам, собирай звёзды и взлетай как можно выше!</p><button class="primary" id="start">ИГРАТЬ</button><p class="record" id="menuBest">Рекорд: 0 м</p><p class="hint">Зажимай левую или правую сторону экрана<br>Прыжки происходят автоматически</p></section><section class="overlay compact" id="end" hidden><div class="eyebrow" id="finishLabel">ПОЛЁТ ЗАВЕРШЁН</div><h2 class="finish" id="finishScore">0 м</h2><p class="record" id="finishBest"></p><p class="subtitle" id="finishStars"></p><button class="primary" id="again">ЕЩЁ РАЗ</button><button class="second" id="home">В меню</button></section><section class="overlay compact" id="paused" hidden><div class="eyebrow">PETUZ JUMP</div><h2 class="title" style="font-size:40px;letter-spacing:-2px">ПАУЗА</h2><button class="primary" id="resume">ПРОДОЛЖИТЬ</button><button class="second" id="quit">В меню</button></section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), cvs=$('world'), ctx=cvs.getContext('2d'), game=document.querySelector('.game');
+let W=390,H=720,mode='menu',best=0,muted=false;
+try{best=Number(localStorage.petuzBest)||0;muted=localStorage.petuzMuted==='true'}catch{}
+const updateBest=()=>{$('best').textContent=best+' м';$('menuBest').textContent='Рекорд: '+best+' м'};
+updateBest();
+function soundUI(){$('sound').textContent=muted?'🔇':'🔊';$('sound').setAttribute('aria-label',muted?'Включить звук':'Выключить звук')}
+soundUI();
+let russianVoice=null;const spokenJumps=new Set();
+function findVoice(){if('speechSynthesis' in window){const vs=speechSynthesis.getVoices();russianVoice=vs.find(v=>v.lang.toLowerCase().startsWith('ru'))||null}}
+findVoice();if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=findVoice;
+function stopJumpVoice(){if('speechSynthesis' in window){speechSynthesis.cancel();spokenJumps.clear()}}
+function bounceVoice(force=false){if(muted||!('speechSynthesis' in window))return;try{if(force)stopJumpVoice();const u=new SpeechSynthesisUtterance('Ваня, петух!');u.lang='ru-RU';if(russianVoice)u.voice=russianVoice;u.rate=.98;u.pitch=1;u.volume=1;spokenJumps.add(u);u.onend=u.onerror=()=>spokenJumps.delete(u);speechSynthesis.speak(u)}catch{}}
+$('sound').onclick=()=>{muted=!muted;try{localStorage.petuzMuted=muted}catch{}soundUI();if(muted)stopJumpVoice()};
+function resize(){const r=game.getBoundingClientRect();const oldH=H;H=Math.max(300,Math.round(r.height*W/r.width));cvs.width=W;cvs.height=H;ctx.imageSmoothingEnabled=false;if(mode!=='play'&&mode!=='pause')reset()}
+window.addEventListener('resize',resize);
+let p,platforms,particles,stars,score,camera,topY,lastX,highest,runBest,time=0;
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+function poly(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()}
+function chicken(c,x,y,scale=1,flap=0,dir=1){c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale*dir,scale);const o='#38263d',cream='#fff0ce',shade='#dfc5a1',red='#f34e59',red2='#a8244c',gold='#efa652';
+ // wings behind the card
+ c.save();c.translate(-12,-19);c.rotate(-.16-flap*.32);poly(c,[[-1,-3],[-13,-11],[-20,-9],[-19,-4],[-25,-2],[-20,4],[-14,5],[-10,9],[0,6]],o);poly(c,[[-2,-1],[-13,-8],[-18,-7],[-16,-3],[-22,-1],[-17,2],[-12,2],[-9,6],[0,4]],cream);c.restore();
+ c.save();c.translate(13,-19);c.rotate(.15+flap*.32);poly(c,[[0,-3],[12,-11],[20,-9],[19,-4],[25,-2],[20,4],[14,5],[10,9],[0,6]],o);poly(c,[[0,-1],[13,-8],[18,-7],[16,-3],[22,-1],[17,2],[12,2],[9,6],[0,4]],cream);c.restore();
+ // card body and chest
+ rect(c,-15,-24,31,37,o);rect(c,-13,-22,27,33,cream);rect(c,-11,-20,23,29,'#fff9e9');rect(c,-13,-22,2,33,shade);rect(c,12,-21,2,31,shade);
+ c.fillStyle=o;c.font='bold 8px monospace';c.textAlign='left';c.fillText('A',-10,-12);
+ poly(c,[[0,-15],[-9,-5],[-9,-1],[-5,2],[-1,0],[-2,5],[3,5],[2,0],[6,2],[10,-1],[10,-5]],o);
+ // legs
+ rect(c,-9,12,4,8,o);rect(c,-8,12,2,7,gold);rect(c,7,12,4,8,o);rect(c,8,12,2,7,gold);rect(c,-13,19,10,3,o);rect(c,5,19,11,3,o);rect(c,-12,18,8,2,gold);rect(c,6,18,8,2,gold);
+ // rooster head and comb
+ poly(c,[[0,-24],[0,-34],[4,-42],[13,-42],[19,-36],[19,-25],[14,-20],[4,-20]],o);
+ poly(c,[[2,-25],[2,-34],[6,-40],[13,-40],[17,-35],[17,-27],[12,-22],[5,-22]],gold);
+ rect(c,4,-33,6,10,'#ffc777');poly(c,[[4,-39],[3,-46],[8,-43],[10,-50],[13,-44],[18,-47],[18,-39]],red2);
+ poly(c,[[6,-39],[5,-43],[8,-41],[10,-47],[12,-41],[16,-44],[16,-39]],red);
+ rect(c,13,-36,3,4,o);rect(c,15,-36,1,1,'#fff');poly(c,[[17,-34],[25,-31],[17,-28]],o);poly(c,[[17,-33],[22,-31],[17,-30]],'#ffcf5a');rect(c,14,-28,4,7,red2);rect(c,15,-28,2,5,red);
+ c.restore()}
+const mc=$('mascot').getContext('2d');mc.imageSmoothingEnabled=false;chicken(mc,52,65,1.8,.4);
+function createPlatform(x,y,type='box',w=76){return{x,y,w,type,origin:x,phase:rand(0,6.28),star:Math.random()<.30&&type!=='start',used:false}}
+function reset(){camera=0;score=0;stars=0;highest=0;time=0;particles=[];runBest=best;p={x:W/2,y:H-106,vx:0,vy:0,dir:1};platforms=[createPlatform(W/2-55,H-84,'start',110)];topY=H-84;lastX=W/2;while(topY>-H*.5)spawn();$('score').textContent='0 м'}
+function spawn(){const difficulty=Math.min(1,score/600);topY-=rand(116,148+difficulty*12);const minCenter=48,maxCenter=W-48;let direction=Math.random()<.5?-1:1;if(lastX+direction*100<minCenter||lastX+direction*100>maxCenter)direction*=-1;let center=clamp(lastX+direction*rand(100,164),minCenter,maxCenter);const types=['box','book','barbell','card','spring','moving','fragile'];let n=Math.random();let type=n<.28?'box':n<.48?'book':n<.64?'barbell':n<.77?'card':n<.86?'spring':n<.94?'moving':'fragile';if(score<60&&type==='fragile')type='card';const w=type==='spring'?64:Math.round(rand(66,87)-difficulty*12);platforms.push(createPlatform(center-w/2,topY,type,w));lastX=center;}
+function drawStar(c,x,y,r,color){poly(c,[[x,y-r],[x+2,y-2],[x+r,y],[x+2,y+2],[x,y+r],[x-2,y+2],[x-r,y],[x-2,y-2]],color)}
+function background(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1a173d');g.addColorStop(.64,'#3b2b61');g.addColorStop(1,'#18243d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);const par=camera*.15;for(let i=0;i<80;i++){const x=(i*173+43)%W;const yy=((i*137+34+par)%H+H)%H;const r=i%12===0?3:1;rect(ctx,x,yy,r,r,i%6===0?'#f8ca83':'#8c8db6');}ctx.fillStyle='#ffcb88';ctx.beginPath();ctx.arc(W*.77,H*.21,36,0,Math.PI*2);ctx.fill();ctx.fillStyle='#201b44';ctx.beginPath();ctx.arc(W*.77+13,H*.21-10,32,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<9;i++){let x=i*55-20,yy=H-100-(i*41%99)+(camera*.035%120);rect(ctx,x,yy,40,H-yy,'#252341');for(let j=0;j<4;j++)rect(ctx,x+9,yy+12+j*20,5,7,'#5b485d')}
+ for(let i=0;i<8;i++){const yy=(i*173+camera*.37)%(H+130)-50;const x=(i*91+16)%W;rect(ctx,x,yy,50,5,'#8273a32b');rect(ctx,x+11,yy-5,24,5,'#8273a32b')}
+}
+function drawPlatform(a){const x=a.x,y=a.y+camera,w=a.w;if(y<-50||y>H+30||a.used)return;const c=ctx,o='#1b1833';rect(c,x+3,y+4,w,18,'#100e2870');switch(a.type){
+case 'start':case 'box':rect(c,x,y,w,19,o);rect(c,x+2,y+2,w-4,14,'#bb775b');rect(c,x+2,y+1,w-4,4,'#fac17a');rect(c,x+7,y+6,w-14,3,'#9b5849');rect(c,x+7,y+12,w-14,2,'#9b5849');rect(c,x+5,y+5,4,11,'#e7aa6e');rect(c,x+w-9,y+5,4,11,'#e7aa6e');break;
+case 'book':rect(c,x,y,w,16,o);rect(c,x+2,y+2,w-4,12,'#ba6f9e');rect(c,x+4,y+2,w-8,3,'#ffb3cf');rect(c,x+6,y+6,w-10,6,'#f5e1c4');rect(c,x+9,y+8,w-15,1,'#bca9a2');rect(c,x+9,y+11,w-15,1,'#bca9a2');break;
+case 'barbell':rect(c,x+8,y+6,w-16,6,o);rect(c,x+10,y+6,w-20,3,'#d7c3d5');for(let side of [x,x+w-15]){rect(c,side,y,15,19,o);rect(c,side+2,y+2,11,15,'#537a9d');rect(c,side+3,y+2,3,15,'#8dcfd0')}break;
+case 'card':rect(c,x,y,w,13,o);rect(c,x+2,y+2,w-4,9,'#f6e8cd');rect(c,x+5,y+4,w-10,5,'#b33c65');rect(c,x+7,y+5,w-14,3,'#f6d7da');break;
+case 'spring':rect(c,x,y+7,w,9,o);rect(c,x+2,y+7,w-4,5,'#50c0ac');rect(c,x+w/2-12,y-8,24,4,'#ffcf65');for(let i=0;i<3;i++){rect(c,x+w/2-8+i%2*4,y-4+i*3,16,2,'#fff0a0')}break;
+case 'moving':rect(c,x,y,w,13,o);rect(c,x+2,y+2,w-4,9,'#53b7cf');rect(c,x+6,y+3,w-12,3,'#a4f0e3');rect(c,x+8,y+13,8,3,'#53b7cf');rect(c,x+w-16,y+13,8,3,'#53b7cf');break;
+case 'fragile':rect(c,x,y,w,13,o);rect(c,x+2,y+2,w-4,8,'#c388c8');poly(c,[[x+w*.48,y+1],[x+w*.56,y+5],[x+w*.43,y+8],[x+w*.52,y+13],[x+w*.48,y+13],[x+w*.39,y+8],[x+w*.52,y+5]],o);break;
+}if(a.star)drawStar(c,x+w/2,y-20,7,'#ffcf78')}
+let holds=new Map(),keys=new Set();function axis(){let v=0;for(let n of holds.values())v+=n;return clamp(v+(keys.has('ArrowRight')||keys.has('d')?1:0)-(keys.has('ArrowLeft')||keys.has('a')?1:0),-1,1)}
+function input(e,dir){if(mode!=='play')return;e.preventDefault();holds.set(e.pointerId,dir);try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}}
+for(const [id,dir] of [['left',-1],['right',1]]){$(id).addEventListener('pointerdown',e=>input(e,dir))}
+cvs.addEventListener('pointerdown',e=>input(e,e.clientX-game.getBoundingClientRect().left<game.clientWidth/2?-1:1));
+cvs.addEventListener('pointermove',e=>{if(holds.has(e.pointerId))holds.set(e.pointerId,e.clientX-game.getBoundingClientRect().left<game.clientWidth/2?-1:1)});
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>holds.delete(e.pointerId));
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','d',' '].includes(e.key))e.preventDefault();keys.add(e.key);if(e.key==='Escape'){if(mode==='play')pauseGame();else if(mode==='pause')resumeGame()}});
+window.addEventListener('keyup',e=>keys.delete(e.key));window.addEventListener('blur',()=>{holds.clear();keys.clear();if(mode==='play')pauseGame()});
+function addParticles(x,y){for(let i=0;i<9;i++)particles.push({x,y,vx:rand(-2.2,2.2),vy:rand(-3,-.5),life:20+rand(0,15),color:i%2?'#ffcd76':'#ffb3cf'})}
+function update(dt){time+=dt;const ax=axis();$('left').classList.toggle('active',ax<0);$('right').classList.toggle('active',ax>0);p.vx+=(ax*5.5-p.vx)*Math.min(1,.22*dt);if(ax)p.dir=ax;p.x+=p.vx*dt;if(p.x<-20)p.x=W+20;if(p.x>W+20)p.x=-20;let old=p.y;p.vy+=.20*dt;p.y+=p.vy*dt;
+ for(let a of platforms){if(a.type==='moving')a.x=clamp(a.origin+Math.sin(time*.021+a.phase)*32,4,W-a.w-4);if(!a.used&&p.vy>0&&old+21<=a.y+3&&p.y+21>=a.y&&p.x+12>a.x&&p.x-12<a.x+a.w){p.y=a.y-21;p.vy=a.type==='spring'?-12.3:-9.6;bounceVoice();addParticles(p.x,a.y);if(a.star){stars++;a.star=false}if(a.type==='fragile')a.used=true;break}}
+ if(p.y+camera<H*.38){camera=Math.max(camera,H*.38-p.y);highest=Math.max(highest,camera);score=Math.floor(highest/9);$('score').textContent=score+' м';if(score>best){best=score;updateBest();try{localStorage.petuzBest=best}catch{}}}
+ while(topY+camera>-120)spawn();platforms=platforms.filter(a=>a.y+camera<H+100);for(let z of particles){z.x+=z.vx*dt;z.y+=z.vy*dt;z.vy+=.15*dt;z.life-=dt}particles=particles.filter(z=>z.life>0);if(p.y+camera>H+55)finish()}
+function draw(){background();platforms.forEach(drawPlatform);for(let z of particles)rect(ctx,z.x,z.y+camera,3,3,z.color);chicken(ctx,p.x,p.y+camera,.90,Math.sin(time*.22)*.45,p.dir);if(mode==='play'&&stars){ctx.font='bold 12px monospace';ctx.fillStyle='#ffcb76';ctx.fillText('✦ '+stars,14,92)}}
+function setMode(m){mode=m;holds.clear();keys.clear();$('menu').hidden=m!=='menu';$('end').hidden=m!=='end';$('paused').hidden=m!=='pause';$('pause').style.visibility=m==='play'?'visible':'hidden';$('left').classList.remove('active');$('right').classList.remove('active');}
+function start(){reset();setMode('play');p.vy=-9.6;bounceVoice(true)}
+function finish(){setMode('end');$('finishScore').textContent=score+' м';$('finishLabel').textContent=score>runBest?'НОВЫЙ РЕКОРД!':'ПОЛЁТ ЗАВЕРШЁН';$('finishBest').textContent='Рекорд: '+best+' м';$('finishStars').textContent='Собрано звёзд: '+stars}
+function pauseGame(){if(mode==='play'){setMode('pause');stopJumpVoice()}}
+function resumeGame(){if(mode==='pause')setMode('play')}
+$('start').onclick=start;$('again').onclick=start;$('pause').onclick=pauseGame;$('resume').onclick=resumeGame;function home(){reset();setMode('menu');stopJumpVoice()}$('home').onclick=home;$('quit').onclick=home;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
+resize();setMode('menu');let last=performance.now();function loop(now){let dt=Math.min(2,(now-last)/16.667);last=now;if(mode==='play')update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></body></html>
